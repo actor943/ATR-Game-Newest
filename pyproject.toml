@@ -76,7 +76,11 @@ copyright = "Copyright © 2026 ATR Game"
 [tool.flet.app]
 # 显式指定入口文件是 main.py（或者去掉 .py 后缀的模块名）
 module = "main"
-# 不打进安装包的东西：两个 venv、缓存、构建产物
+# 不打进安装包的东西：两个 venv、缓存、构建产物、npm 构建依赖
+# third_party/billiards/node_modules/.bin 下是 Unix 符号链接，Windows runner
+# checkout 后 serious_python 复制会报 PathNotFoundException (OS Error 2)；
+# 这些 npm 依赖只用于重建静态站点，运行时只用 assets/billiards3d 的预编译产物，
+# 所以所有平台都不打包 node_modules（上游源码与许可证仍随包保留）
 # 注意：曾经这里写死排除 ``assets/Songs``（想在桌面端省体积），但那个名字首字母
 # 大写，在大小写不敏感的 macOS 上正好匹配到真实的 ``assets/songs``，于是
 # `flet build apk` 在 Mac 上打包时把整个音频目录都排除了 —— 手机端「没有音频库」。
@@ -89,6 +93,10 @@ exclude = [
     "*.pyc",
     "build",
     "dist",
+    # serious_python 的 --exclude 按「相对路径全字符串」匹配，Windows 的
+    # path.relative 用反斜杠、macOS/Linux 用斜杠，两种写法都要列上
+    "third_party/billiards/node_modules",
+    'third_party\billiards\node_modules',
 ]
 
 # Android：自适应图标底色用主题蓝；不给敏感权限

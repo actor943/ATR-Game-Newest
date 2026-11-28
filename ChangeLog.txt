@@ -40,15 +40,29 @@ Version: 0.5
 	usesCleartextTraffic = "true"（只服务本机回环，不开放外网明文 HTTP）；
 	iOS 的 Info.plist 同步给本地网络留 ATS 例外，外网仍要求 HTTPS
 注意：该开关在打包时写进 Manifest，已经装到手机上的旧 APK 必须重新
-	用 gh workflow run build.yml 触发构建、下载新 APK 安装才会生效
+	在 GitHub Actions 页面点 Run workflow、下载新 APK 安装才会生效
 
-0.5-整理（打包统一改用 GitHub CLI）:
+0.5-整理（打包统一改为 GitHub 网页点击）:
 取消本地打包机制：删除 build_dist.sh / build_all.py，README 的「分发
-	构建」改为 gh auth login → gh workflow run build.yml → gh run download
+	构建」改为在 GitHub Actions 页面点 Run workflow，不需要命令行
 保留 pyproject.toml 与 .github/workflows/build.yml：GitHub Actions 仍在
 	云端跑 flet build，版本 / 依赖 / Android 明文开关都从 pyproject 读取
 当前云端产物：windows-package / macos-package / android-apk；
 	ipa 尚未接入工作流（需要 Apple 签名证书后再加 job）
+
+0.5-修正（Windows CI 打包挂在 third_party 的符号链接）:
+现象：GitHub Actions 跑 flet build windows 在 serious_python 复制阶段报
+	PathNotFoundException: third_party\billiards\node_modules\.bin\acorn
+	（OS Error 2），桌面包整个构建失败；再次触发后又在嵌套的
+	node_modules\cosmiconfig\node_modules\.bin\js-yaml 上报同样错误
+根因：上游 billiards 的 node_modules/.bin 是 Unix 符号链接，Windows runner
+	checkout 后成为不可用路径；这些 npm 依赖只用于重建静态站点，
+	运行时只用 assets/billiards3d 里的预编译产物
+修正：pyproject.toml 的 [tool.flet.app].exclude 增加两种分隔符的相对路径
+	（third_party/billiards/node_modules 与 Windows 反斜杠写法）——
+	serious_python 按相对路径全字符串匹配，两种平台都要列上；
+	所有平台的安装包都不再携带构建依赖（仓库里的上游源码与许可证保留）；
+	这次修复已同步到 GitHub 仓库目录，重新点 Run workflow 即可
 
 0.5-修正（3D 台球右上角 Anon / 误报资源加载失败）:
 Anon 胶囊来自上游 billiards 的联机大厅外链，点击会跳外网并触发 WebView

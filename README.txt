@@ -135,22 +135,23 @@ ATR Game V0.5
 	游玩记录（主页第三扇门）把上述 logs/ 下**所有游戏**的记录汇总显示，
 		还能按游戏筛选；各游戏子菜单里的「历史记录」只看自己那一份
 
-7. 分发构建（GitHub Actions）
-	本项目不再使用本地打包脚本（build_dist.sh / build_all.py 已删除），
-	统一用 GitHub CLI 触发云端工作流。首次使用先登录：
-		gh auth login
-	触发构建（在项目根目录执行；默认取 main 分支）：
-		gh workflow run build.yml --ref main
-	查看运行状态（拿最近一次的 run id）：
-		gh run list --workflow build.yml --limit 3
-	下载产物到 dist/（把 <run-id> 换成上一步查到的 ID）：
-		gh run download <run-id> -D dist
+7. 分发构建（GitHub 网页）
+	本项目不再使用本地打包脚本，打包都在 GitHub 网页上点按钮完成，不需要命令行。
+	操作步骤：
+		① 打开仓库页面 → 顶部「Actions」
+		② 左侧工作流选「Build Flet App (Custom)」（即 Customized workflow）
+		③ 右侧点「Run workflow」→ 分支选 main → 再点绿色的「Run workflow」
+		④ 等任务跑完（约十几分钟），点进这次运行，页面下方 Artifacts 处
+		   下载 windows-package / macos-package / android-apk
+		⑤ 解压后安装：安卓 APK 传到手机安装，macOS 的 .app 拖进「应用程序」
 	工作流定义在 .github/workflows/build.yml，当前产物三类：
 		windows-package / macos-package / android-apk
 		（ipa 尚未接入，需要 Apple 签名证书后再加 job）
 	打包内容由 pyproject.toml 决定：flet 版本与依赖、应用名 / 包名、
 		Android usesCleartextTraffic（3D 台球走 127.0.0.1 本地服务器）等；
-		改版本或依赖只改 pyproject.toml + requirements.txt，再触发工作流。
+		改版本或依赖只改 pyproject.toml + requirements.txt，再点 Run workflow。
+	third_party/billiards 的 node_modules 只用于重建静态站点，已排除不进包，
+		避免 Windows 上符号链接复制失败；运行时只用 assets/billiards3d
 	打包运行时仍按 flet 默认选 Python 3.14，源码运行支持 3.10+；
 		音乐全平台统一用官方 flet-audio 扩展（Flutter audioplayers），
 		桌面另保留 pygame / 系统音频作兜底
