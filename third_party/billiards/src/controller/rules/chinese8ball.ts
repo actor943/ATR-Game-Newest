@@ -2,6 +2,7 @@ import { Ball } from "../../model/ball"
 import { Outcome } from "../../model/outcome"
 import { Controller } from "../controller"
 import { Session } from "../../network/client/session"
+import { MatchResultHelper } from "../../network/client/matchresult"
 import { Aim } from "../aim"
 import { EightBall } from "./eightball"
 
@@ -21,6 +22,7 @@ const flipType = (t: number): number => (t === 1 ? 2 : t === 2 ? 1 : 0)
  * 与上游美式八球的另一处差异：未清台先打进 8 号球直接判负。
  */
 export class Chinese8Ball extends EightBall {
+  private readonly networkMode: boolean
   private active: 0 | 1 = 0
   private groups: [number, number] = [0, 0]
   private scores: [number, number] = [0, 0]
@@ -29,12 +31,47 @@ export class Chinese8Ball extends EightBall {
     super(container)
     // 让 assets/billiards3d/atr_chinese8.js 的旧补丁跳过，避免重复包装。
     ;(this as any).__atrChinese8 = true
+    const search =
+      typeof globalThis.location !== "undefined"
+        ? globalThis.location.search
+        : ""
+    // 房间联机走上游事件流：席位决定球组，击球方客户端做规则判定。
+    this.networkMode = new URLSearchParams(search).has("websocketserver")
     this.publish()
   }
 
-  rulename = "eightball" // 复用上游八球球桌模型 / 资源
+  // Keep the upstream eight-ball identity for table model and aiming helpers;
+  // the end-of-game identity is chinese8 (see handleGameEnd below).
+  override rulename = "eightball"
+
+  override handleGameEnd(
+    isWinner: boolean,
+    endSubtext?: string
+  ): Controller {
+    return MatchResultHelper.presentGameEnd(
+      this.container,
+      "chinese8",
+      isWinner,
+      endSubtext
+    )
+  }
 
   private publish(): void {
+    if (this.networkMode) {
+      // 联机时 p1type 是「P1 的球组」，按本机席位还原成 1P/2P 显示。
+      const session = Session.getInstance()
+      const p1type = session.p1type
+      const groups: [number, number] =
+        session.playerIndex === 0
+          ? [p1type, flipType(p1type)]
+          : [flipType(p1type), p1type]
+      ;(globalThis as any).__atrHotseat = {
+        active: session.playerIndex + 1,
+        groups,
+        scores: [session.myScore(), session.opponentScore()],
+      }
+      return
+    }
     ;(globalThis as any).__atrHotseat = {
       active: this.active + 1,
       groups: [this.groups[0], this.groups[1]],
@@ -43,10 +80,12 @@ export class Chinese8Ball extends EightBall {
   }
 
   private syncSession(): void {
+    if (this.networkMode) return
     Session.getInstance().p1type = this.groups[this.active] || 0
   }
 
   private addScore(outcome: Outcome[]): void {
+    if (this.networkMode) return
     const count = Outcome.potCount(outcome)
     if (count <= 0) return
     this.scores[this.active] += count
@@ -60,13 +99,16 @@ export class Chinese8Ball extends EightBall {
     }
   }
 
-  nextCandidateBall(type?: number): Ball | undefined {
+  override nextCandidateBall(type?: number): Ball | undefined {
+    if (this.networkMode) {
+      this.publish()
+      return super.nextCandidateBall(type)
+    }
     this.syncSession()
     return super.nextCandidateBall(type)
   }
 
-  update(outcome: Outcome[]): Controller {
-    const session = Session.getInstance()
+  override update(outcome: Outcome[]): Controller {
     const pots = Outcome.pots(outcome)
     const eightPotted = pots.some((b) => b.label === 8)
     const won = super.isEndOfGame(outcome)
@@ -74,6 +116,14 @@ export class Chinese8Ball extends EightBall {
     // 中式八球：未清台先打进 8 号球判负，而不是像美式八球那样摆回。
     if (eightPotted && !won) {
       return this.handleGameEnd(false, "8-ball pocketed before clearing group")
+    }
+
+    // 房间联机：沿用上游 EightBall 的席位球组、ScoreEvent 与换手事件，
+    // 两位玩家在各自设备上属于不同席位，不能按本地 hotseat 轮流改写 p1type。
+    if (this.networkMode) {
+      const controller = super.update(outcome)
+      this.publish()
+      return controller
     }
 
     const foul = super.foulReason(outcome) !== null

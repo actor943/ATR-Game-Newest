@@ -60,6 +60,8 @@ class MenuItem:
     home_path: str = ""  # 点击后跳到的子菜单路径
     title_key: str = ""  # i18n 键（标题）
     desc_key: str = ""   # i18n 键（说明）
+    # 只在多人房间列表出现，单人游戏页不显示（同一套玩法不同入口时用）
+    room_only: bool = False
 
     @property
     def label(self) -> str:

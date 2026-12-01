@@ -14,6 +14,7 @@ import asyncio
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 import flet as ft
 
@@ -22,7 +23,7 @@ from core.registry import NavigateFn
 from core.theme import T
 from core.ui_common import app_bar, grid_cards, menu_card, page_padding
 
-from .local_server import game_url
+from .local_server import ensure_bridge, game_url
 
 try:
     from flet_webview import WebView
@@ -44,6 +45,40 @@ _GAMES = [
 # 多人游戏从房间进来不走模式设置，直接开自由摆球（练习模式）
 _FREE_PRACTICE_PARAMS = "ruletype=eightball&practice"
 _FREE_PRACTICE_NAME = "自由摆球"
+# 房间专用玩法：3D 中八。联机时由 _room_chinese8_params() 生成完整参数。
+_CHINESE8_PARAMS = "ruletype=chinese8"
+
+
+def _room_chinese8_params(session) -> str:
+    """把房间席位映射成上游台球网页的联机参数。
+
+    上游用 ``first`` 定先手，用 ``userId`` 区分两端，用同一个 ``tableId``
+    走事件通道；``opponent.*`` 只用于 HUD 显示对手名字。
+    """
+    bridge = ensure_bridge()
+    me = session.me
+    table_id = session.info.name or "atr-billiards3d"
+    seated = sorted(
+        (m for m in session.roster() if m.seat >= 0), key=lambda m: m.seat
+    )
+    opponent = next((m for m in seated if m.mid != me.mid), None)
+    if opponent is None:
+        others = [m for m in session.roster() if m.mid != me.mid]
+        opponent = others[0] if others else None
+
+    params = [
+        "ruletype=chinese8",
+        f"websocketserver={quote(bridge, safe='')}",
+        f"tableId={quote(str(table_id), safe='')}",
+        f"userId={quote(me.mid, safe='')}",
+        f"userName={quote(me.nick, safe='')}",
+    ]
+    if session.is_host:
+        params.append("first=1")
+    if opponent is not None:
+        params.append(f"opponent.userId={quote(opponent.mid, safe='')}")
+        params.append(f"opponent.userName={quote(opponent.nick, safe='')}")
+    return "&".join(params)
 
 _IN_APP_PLATFORMS = {
     ft.PagePlatform.ANDROID,
@@ -206,19 +241,29 @@ def _detach_back(page: ft.Page) -> None:
         pass
 
 
-def build_play(page: ft.Page, navigate: NavigateFn) -> ft.Control:
+def build_play(
+    page: ft.Page,
+    navigate: NavigateFn,
+    *,
+    room_params: tuple[str, str] | None = None,
+) -> ft.Control:
     """全屏台球页：WebView 直接作为根控件，返回键走 overlay。
 
-    0.5：多人房间点「开始」也走这里。房间内不做模式设置，一律直接进入
-    自由摆球（上游的 practice 模式），保证房主和客人的画面一致。
+    0.5：多人房间默认进自由摆球；房间专用的「3D 中八」入口会预置规则，
+    让房主和客人都以 ``ruletype=chinese8`` 开局。
     """
     from core.net import session as _sess
 
     in_room = _sess.current() is not None
-    params, name = _state.get(id(page), ("", ""))
-    if in_room or not params:
-        params, name = _FREE_PRACTICE_PARAMS, _FREE_PRACTICE_NAME
+    if room_params is not None:
+        # 专用房间入口优先：避免沿用上一次单人选择的规则。
+        params, name = room_params
         _state[id(page)] = (params, name)
+    else:
+        params, name = _state.get(id(page), ("", ""))
+        if in_room or not params:
+            params, name = _FREE_PRACTICE_PARAMS, _FREE_PRACTICE_NAME
+            _state[id(page)] = (params, name)
 
     if not _can_embed(page):
         # Windows / Linux 没有内嵌 WebView：多人也照常把自由摆球开起来，
@@ -338,3 +383,19 @@ def build_play(page: ft.Page, navigate: NavigateFn) -> ft.Control:
 
     page.run_task(_load)
     return webview
+
+
+def build_room_chinese8(page: ft.Page, navigate: NavigateFn) -> ft.Control:
+    """房间里的 3D 中八：两端按席位进入同一局，而不是各打各的。"""
+    from core.net import session as _sess
+
+    session = _sess.current()
+    params = (
+        _room_chinese8_params(session) if session is not None
+        else _CHINESE8_PARAMS
+    )
+    return build_play(
+        page,
+        navigate,
+        room_params=(params, t("billiards3d.chinese8", default="中八")),
+    )

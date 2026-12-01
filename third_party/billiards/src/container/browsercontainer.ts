@@ -280,6 +280,8 @@ export class BrowserContainer {
 
     // Expose container for debugging/playwright verification
     globalThis.container = this.container
+    // ATR 房间联机的 HUD 需要读取席位与球组；规则状态本身仍由上游事件维护。
+    ;(globalThis as any).__atrSession = Session.getInstance()
   }
 
   private async connectRelay(): Promise<void> {

@@ -37,6 +37,9 @@ flet-webview==1.0.4
 # macOS 会带上 pyobjc-framework-WebKit；Windows 用 Edge WebView2；Linux 用 WebKitGTK。
 # 分发版的平台声明见 pyproject.toml 的 [tool.flet.<平台>.dependencies]。
 pywebview==6.2.1
+# 3D 台球房间联机：本地 Nchan 兼容桥（pyproject.toml 的 project.dependencies 同步）
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
 
 # ---------------------------------------------------------------------
 # 【可选】房间语音聊天。缺了不影响启动，只是房间页提示「未安装」，

@@ -21,9 +21,32 @@ function clubIdFromUrl(): string | null {
   return new URLSearchParams(globalThis.location.search).get("club")
 }
 
+/** New Game must keep the rule that actually produced this result. */
+function newGameUrl(ruletype?: string): string | undefined {
+  if (typeof globalThis === "undefined" || !globalThis.location?.href) {
+    return undefined
+  }
+  try {
+    const url = new URL(globalThis.location.href)
+    if (ruletype) {
+      url.searchParams.set("ruletype", ruletype)
+    }
+    return url.toString()
+  } catch {
+    return undefined
+  }
+}
+
 export const gameOverButtons = {
   lobby: button("lobby", "Back to Lobby"),
-  newGame: button("reload", "New Game"),
+  newGame(ruletype?: string): string {
+    const url = newGameUrl(ruletype)
+    return button(
+      "reload",
+      "New Game",
+      url ? ` data-notification-url="${url}"` : ""
+    )
+  },
   replay: button("replay", "Replay"),
 
   rematch(
@@ -103,7 +126,7 @@ export const gameOverButtons = {
       return button("lobby", "Back to Arena", ' id="arenabutton"')
     }
     if (isSinglePlayer) {
-      return this.newGame + " " + this.lobby
+      return this.newGame(ruletype) + " " + this.lobby
     }
     if (!ruletype) return this.lobby
     const rematch = this.rematch(opponentId, opponentName, ruletype, nextTurnId)

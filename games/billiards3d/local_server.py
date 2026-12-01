@@ -12,11 +12,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import http.server
+import json
+import socket
 import sys
 import threading
+import time
+import uuid
 from pathlib import Path
+
+from fastapi import Request, Response, WebSocket
 
 _SITE_DIR_NAME = "billiards3d"
 
@@ -92,3 +99,176 @@ def game_url(params: str = "", page_name: str = "index.html") -> str:
     root = base.rsplit("/", 1)[0]
     url = f"{root}/{page_name}"
     return f"{url}?{params}" if params else url
+
+
+# ---------------------------------------------------------------------
+# 3D 台球房间联机桥
+#
+# 上游 billiards 网页自带完整联机事件流（HIT / PLACEBALL / SCORE / …），
+# 但它走 Nchan 风格的 /publish + /subscribe。这里用进程内 FastAPI 起一个
+# 仅监听 127.0.0.1 的兼容桥：同一 tableId 的发布广播给所有订阅者。
+# 房间层继续用 core/net 的 UDP 管席位和开始信号，桥只负责网页对局数据。
+# ---------------------------------------------------------------------
+_bridge_server: object | None = None
+_bridge_url: str | None = None
+_bridge_lock = threading.Lock()
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _build_bridge_app():
+    from fastapi import FastAPI
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    # 页面由静态服务器另一个端口提供，HTTP 发布需要 CORS；只对 http 作用域
+    # 加头，WebSocket 作用域必须原样放行（CORSMiddleware 会拒绝 WS 握手）。
+    @app.middleware("http")
+    async def _cors(request: Request, call_next):
+        headers = {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "*",
+            "Access-Control-Allow-Headers": "*",
+        }
+        if request.method == "OPTIONS":
+            return Response(status_code=204, headers=headers)
+        response = await call_next(request)
+        response.headers.update(headers)
+        return response
+
+    subscribers: dict[str, set] = {}
+    backlog: dict[str, list[dict]] = {}
+    lock = asyncio.Lock()
+
+    def _dumps(payload: dict) -> str:
+        return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+
+    async def _broadcast(channel: str, payload: dict) -> None:
+        message = _dumps(payload)
+        async with lock:
+            targets = list(subscribers.get(channel, ()))
+        dead = []
+        for target in targets:
+            try:
+                await target.send_text(message)
+            except Exception:                            # noqa: BLE001
+                dead.append(target)
+        if dead:
+            async with lock:
+                subscribers.get(channel, set()).difference_update(dead)
+
+    @app.post("/publish/table/{table_id}")
+    async def table_publish(table_id: str, request: Request):
+        try:
+            payload = await request.json()
+        except Exception:                                # noqa: BLE001
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {"data": payload}
+        meta = payload.setdefault("meta", {})
+        if not isinstance(meta, dict):
+            meta = {}
+            payload["meta"] = meta
+        meta["ts"] = int(time.time() * 1000)
+        meta["msgId"] = f"{time.time_ns()}-{uuid.uuid4().hex[:8]}"
+        channel = f"table:{table_id}"
+        async with lock:
+            history = backlog.setdefault(channel, [])
+            history.append(payload)
+            if len(history) > 300:
+                del history[:-300]
+        await _broadcast(channel, payload)
+        return {"ok": True}
+
+    async def _subscribe(websocket: WebSocket, channel: str):
+        await websocket.accept()
+        async with lock:
+            initial = list(backlog.get(channel, ()))
+            subscribers.setdefault(channel, set()).add(websocket)
+        for payload in initial:
+            # 只补发入桌握手。重放旧的对局事件会让重进同一房间的玩家
+            # 拿到上局的球组 / 比分，而上游 ResumeStore 并不会识别它们。
+            if payload.get("type") != "joined":
+                continue
+            try:
+                await websocket.send_text(_dumps(payload))
+            except Exception:                            # noqa: BLE001
+                break
+        try:
+            while True:
+                await websocket.receive_text()
+        except Exception:                                # noqa: BLE001
+            pass
+        finally:
+            async with lock:
+                subscribers.get(channel, set()).discard(websocket)
+
+    @app.websocket("/subscribe/table/{table_id}")
+    async def table_subscribe(websocket: WebSocket, table_id: str):
+        await _subscribe(websocket, f"table:{table_id}")
+
+    @app.post("/publish/presence/lobby")
+    async def presence_publish(request: Request):
+        try:
+            payload = await request.json()
+        except Exception:                                # noqa: BLE001
+            payload = {}
+        await _broadcast("presence:lobby", payload)
+        return {"ok": True}
+
+    @app.websocket("/subscribe/presence/lobby")
+    async def presence_subscribe(websocket: WebSocket):
+        await _subscribe(websocket, "presence:lobby")
+
+    @app.post("/api/presence/heartbeat")
+    async def presence_heartbeat() -> dict:
+        # 上游 Lobby 会定时打心跳；房间席位由 core/net 管，这里只回 200。
+        return {"ok": True}
+
+    @app.get("/api/online/presence")
+    async def presence_snapshot() -> dict:
+        # Lobby 只需要 join 成功；房间席位由 core/net 管，这里不重复维护在线表。
+        return {"ts": int(time.time() * 1000), "users": [], "challenges": []}
+
+    return app
+
+
+def ensure_bridge() -> str:
+    """返回上游网页可用的 ``websocketserver`` 地址（ws://127.0.0.1:端口）。"""
+    global _bridge_server, _bridge_url
+    with _bridge_lock:
+        if _bridge_server is not None and _bridge_url is not None:
+            return _bridge_url
+        try:
+            import uvicorn
+        except ImportError as exc:                       # pragma: no cover
+            raise RuntimeError(
+                "3D 台球房间联机需要 fastapi / uvicorn 依赖"
+            ) from exc
+
+        port = _free_port()
+        config = uvicorn.Config(
+            _build_bridge_app(),
+            host="127.0.0.1",
+            port=port,
+            log_level="error",
+            access_log=False,
+            loop="asyncio",
+            ws="auto",
+        )
+        server = uvicorn.Server(config)
+        thread = threading.Thread(
+            target=server.run, name="billiards3d-net-bridge", daemon=True
+        )
+        thread.start()
+        deadline = time.monotonic() + 5
+        while not getattr(server, "started", False) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if not getattr(server, "started", False):
+            raise RuntimeError("3D 台球联机桥启动超时")
+        _bridge_server = server
+        _bridge_url = f"ws://127.0.0.1:{port}"
+        return _bridge_url

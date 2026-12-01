@@ -53,16 +53,15 @@ Version: 0.5
 0.5-修正（Windows CI 打包挂在 third_party 的符号链接）:
 现象：GitHub Actions 跑 flet build windows 在 serious_python 复制阶段报
 	PathNotFoundException: third_party\billiards\node_modules\.bin\acorn
-	（OS Error 2），桌面包整个构建失败；再次触发后又在嵌套的
-	node_modules\cosmiconfig\node_modules\.bin\js-yaml 上报同样错误
-根因：上游 billiards 的 node_modules/.bin 是 Unix 符号链接，Windows runner
-	checkout 后成为不可用路径；这些 npm 依赖只用于重建静态站点，
-	运行时只用 assets/billiards3d 里的预编译产物
+	（OS Error 2），桌面包整个构建失败
+根因：上游 billiards 的 node_modules/.bin 是 Unix 符号链接（本机实测 55 个），
+	Windows runner checkout 后成为不可用路径；这些 npm 依赖只用于重建
+	静态站点，运行时只用 assets/billiards3d 里的预编译产物
 修正：pyproject.toml 的 [tool.flet.app].exclude 增加两种分隔符的相对路径
 	（third_party/billiards/node_modules 与 Windows 反斜杠写法）——
 	serious_python 按相对路径全字符串匹配，两种平台都要列上；
 	所有平台的安装包都不再携带构建依赖（仓库里的上游源码与许可证保留）；
-	这次修复已同步到 GitHub 仓库目录，重新点 Run workflow 即可
+	README 的分发构建一节同步说明，后续重新触发工作流即可
 
 0.5-修正（3D 台球右上角 Anon / 误报资源加载失败）:
 Anon 胶囊来自上游 billiards 的联机大厅外链，点击会跳外网并触发 WebView
@@ -105,11 +104,39 @@ Anon 胶囊来自上游 billiards 的联机大厅外链，点击会跳外网并�
 说明：仍不含指球定袋（上游 Outcome 不记录落袋袋口，完整指袋需再改
 	模型 / UI / 网络事件并重建 bundle）
 
+0.5-修复（3D 台球中八结束后「新对局」不是中八）:
+根因：Chinese8Ball 继承上游 EightBall 的 rulename="eightball"，对局结束时
+	按八球身份生成结算结果与重开链接；「新对局」又只靠 location.reload()，
+	WebView 刷新时一旦没保留 URL 参数就退回默认八球 / 九球
+修复：中八结束时显式用 chinese8 生成结算；“新对局”按钮改为携带当前 URL
+	并强制写入结束时的 ruletype，通知层的 reload 动作优先按该 URL 跳转
+	（没有 URL 才刷新），practice / tableSize 等其它参数一并保留
+验证：重建并更新 assets/billiards3d/index.js；selftest 增加中八结束态与
+	重开链接断言；浏览器实测清空 URL 后重开仍进入 Chinese8Ball，
+	八球与练习模式的「新对局」参数不受影响
+说明：rulename 仍保留 eightball 给上游球桌模型 / 瞄准逻辑使用，
+	只把对局结束后的规则身份改回 chinese8
+
+0.5-新增（多人游戏接入 3D 中八：真正的双人对战）:
+多人建房 / 房间换游戏列表新增「中八」（room_only，单人页不重复显示）；
+	独立 game_id=billiards3d_chinese8 经 GAME_ROOM_ROUTE 广播到各端，
+	两端按房间席位进入 /g/billiards3d/chinese8/play 的同一局
+新增本地 Nchan 兼容桥（127.0.0.1，FastAPI + WebSocket）：上游网页的
+	publish/table + subscribe/table 事件流不再依赖外网，房间只管席位和开始
+中式八球联机模式：沿用上游 EightBall 的席位球组 / 击球方判定 / ScoreEvent
+	换手，只保留「未清台先打进 8 号球判负」与中八结算身份；单人 hotseat 不变
+HUD 在联机时按房间席位显示 1P/2P，比分读上游 ScoreEvent 同步后的 HUD
+依赖：pyproject.toml / requirements.txt 增加 fastapi、uvicorn
+验证：桥的双订阅广播实测通过；浏览器双标签用同一 tableId 进入后，
+	房主为 PlaceBall / 客人为 WatchAim，房主广播 SCORE 后客人 HUD 同步
+说明：原「3D 台球」房间入口仍默认自由摆球，不受上次单人选择影响
+
 0.5-整理（版本号与文档同步）:
 应用内部版本号 APP_VERSION、主菜单页脚（中 / 英）统一改为 v0.5；
 	pyproject.toml / requirements.txt / build_dist.sh 的版本标识同步更新
 README 标题升到 V0.5，补记 0.5 掼蛋四方位牌桌 / 对局回放 / 人机残局
 	优化，以及 *.replay.json 的存档路径与新增代码文件
+README 顶部新增维护约定：之后的任何修改都要同步写入 ChangeLog.txt
 说明：「AI 建议」入口仍是规划占位页，0.5 徽标只是预告，暂不能给建议
 
 0.4.10-新增（音乐播放器：随机循环）:

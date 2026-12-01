@@ -313,7 +313,11 @@ export class Notification {
         break
       case "reload":
       case "replay":
-        globalThis.location.reload()
+        if (url) {
+          globalThis.location.href = url
+        } else {
+          globalThis.location.reload()
+        }
         break
       case "lobby":
         globalThis.location.href = getLobbyUrl(

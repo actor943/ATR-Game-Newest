@@ -26,6 +26,8 @@ def build(page: ft.Page, navigate: NavigateFn) -> ft.Control:
 
     cards: list[ft.Control] = []
     for item in items:
+        if item.room_only:
+            continue
         # .label / .desc 会按当前语言翻译（游戏插件登记了 title_key/desc_key）
         cards.append(
             ui.card(item.label, item.desc, item.icon,
