@@ -1,5 +1,19 @@
 Version: 0.5
 
+0.5-整理（CodeBuddy IDE 可选择虚拟环境启动 / 测试）:
+修复项目 venv：旧解释器软链接指向已不存在的 WorkBuddy Python 3.14.3，
+	且 venv/bin/ 下的 activate / pip / flet 等脚本仍写着
+	ATR game 0.4.10/venv 的绝对路径；重新接到本机 Homebrew Python
+	3.14.6，并同步修正 pyvenv.cfg 与所有脚本路径，保留已装依赖
+.vscode/settings.json：增加 python.venvPath，让 Python 扩展列出项目 venv；
+	默认解释器仍是 venv/bin/python，但 F5 / Tasks 可跟随当前选择
+新增 .vscode/launch.json：运行应用（当前解释器 / 项目 venv）与 3D 台球自检
+.vscode/tasks.json：命令改为 ${command:python.interpreterPath}，增加
+	「诊断：当前 Python 解释器」「自检：3D 台球」等任务，保留原有自检
+README 顶部补充 CodeBuddy / VS Code 选解释器、F5 启动和运行任务的步骤
+验证：venv/bin/python 为 3.14.6，可导入 flet / fastapi / uvicorn；
+	3D 台球 selftest 通过；.vscode/*.json 均可由 json.tool 解析
+
 0.5-新增（掼蛋牌桌视角大更新）:
 牌桌从「顶部一排座位 + 中间文字」改成四方位出牌视角：对家在上、左右
 	两家、自己在下，绿呢桌面；每家显示昵称 / 控制者 / 余牌 / 游次，

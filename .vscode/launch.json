@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ATR Game：当前选择的解释器",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "python": "${command:python.interpreterPath}",
+      "justMyCode": true
+    },
+    {
+      "name": "ATR Game：项目 venv",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "python": "${workspaceFolder}/venv/bin/python",
+      "justMyCode": true
+    },
+    {
+      "name": "自检：3D 台球（当前解释器）",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "games.billiards3d.selftest",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "python": "${command:python.interpreterPath}",
+      "justMyCode": true
+    }
+  ]
+}

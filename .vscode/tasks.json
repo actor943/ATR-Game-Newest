@@ -1,53 +1,85 @@
 {
-    // ============================================================
-    //  ATR Game — 常用任务（全部走项目自带 venv 的解释器）
-    //  在 IDE 里 Ctrl/Cmd+Shift+P → “Tasks: Run Task” 即可挑一个执行
-    // ============================================================
-    "version": "2.0.0",
-    "tasks": [
-        {
-            "label": "运行应用",
-            "type": "process",
-            "command": "${workspaceFolder}/venv/bin/python",
-            "args": ["-u", "main.py"],
-            "options": { "cwd": "${workspaceFolder}" },
-            "presentation": {
-                "reveal": "always",
-                "panel": "dedicated"
-            },
-            "group": { "kind": "build", "isDefault": true }
-        },
-        {
-            "label": "自检：掼蛋",
-            "type": "process",
-            "command": "${workspaceFolder}/venv/bin/python",
-            "args": ["-m", "games.guandan.selftest"],
-            "options": { "cwd": "${workspaceFolder}" },
-            "presentation": { "reveal": "always", "panel": "dedicated" }
-        },
-        {
-            "label": "自检：国际象棋",
-            "type": "process",
-            "command": "${workspaceFolder}/venv/bin/python",
-            "args": ["-m", "games.chess.selftest"],
-            "options": { "cwd": "${workspaceFolder}" },
-            "presentation": { "reveal": "always", "panel": "dedicated" }
-        },
-        {
-            "label": "自检：局域网联机",
-            "type": "process",
-            "command": "${workspaceFolder}/venv/bin/python",
-            "args": ["-m", "core.net.selftest"],
-            "options": { "cwd": "${workspaceFolder}" },
-            "presentation": { "reveal": "always", "panel": "dedicated" }
-        },
-        {
-            "label": "安装/同步依赖",
-            "type": "process",
-            "command": "${workspaceFolder}/venv/bin/python",
-            "args": ["-m", "pip", "install", "-r", "requirements.txt"],
-            "options": { "cwd": "${workspaceFolder}" },
-            "presentation": { "reveal": "always", "panel": "dedicated" }
-        }
-    ]
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "诊断：当前 Python 解释器",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-c",
+        "import sys; print('interpreter =', sys.executable); print('version =', sys.version); import flet, fastapi, uvicorn; print('flet =', getattr(flet, '__version__', '?')); print('fastapi =', fastapi.__version__)"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "运行应用（当前解释器）",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-u", "main.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "运行应用（项目 venv）",
+      "type": "process",
+      "command": "${workspaceFolder}/venv/bin/python",
+      "args": ["-u", "main.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "自检：3D 台球（当前解释器）",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "games.billiards3d.selftest"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "自检：掼蛋（当前解释器）",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "games.guandan.selftest"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "自检：国际象棋（当前解释器）",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "games.chess.selftest"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "自检：局域网联机（当前解释器）",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "core.net.selftest"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "安装/同步依赖（当前解释器）",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "pip", "install", "-r", "requirements.txt"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    }
+  ]
 }
