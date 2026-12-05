@@ -43,6 +43,7 @@ def _run() -> None:
     room_item = next(i for i in registry.menu_items()
                      if i.id == "billiards3d_chinese8")
     assert room_item.available and room_item.room_only
+    bridge = ensure_bridge("127.0.0.1")
     p1 = SimpleNamespace(mid="u1", nick="P1", seat=0)
     p2 = SimpleNamespace(mid="u2", nick="P2", seat=1)
     fake_session = SimpleNamespace(
@@ -50,19 +51,23 @@ def _run() -> None:
         info=SimpleNamespace(name="room1"),
         roster=lambda: [p1, p2],
         is_host=True,
+        game_bridge=bridge,
     )
     net_params = views._room_chinese8_params(fake_session)
-    assert "websocketserver=ws%3A%2F%2F" in net_params
+    assert "websocketserver=ws%3A%2F%2F127.0.0.1" in net_params
     assert "tableId=room1" in net_params
     assert "userId=u1" in net_params and "opponent.userId=u2" in net_params
     assert "first=1" in net_params
-    bridge_http = ensure_bridge().replace("ws://", "http://", 1)
+    bridge_http = bridge.replace("ws://", "http://", 1)
     with urllib.request.urlopen(
         f"{bridge_http}/api/online/presence", timeout=5
     ) as resp:
         assert resp.status == 200
     html = (root / "index.html").read_text(encoding="utf-8")
     assert "atr-overrides.css" in html and "atr_i18n.js" in html
+    i18n = (root / "atr_i18n.js").read_text(encoding="utf-8")
+    assert "等待對手加入" in i18n and "等待对手加入" in i18n
+    assert "TRAD_CHARS" in i18n
     css = (root / "atr-overrides.css").read_text(encoding="utf-8")
     assert "#lobbyOverlay" in css and "#atrStandaloneBack" in css
     # 0.5：Windows / Linux 无边框跟随窗口桥
@@ -72,7 +77,7 @@ def _run() -> None:
     assert "atr_hotseat.js" in html
     url = game_url("ruletype=eightball")
     assert url.startswith("http://127.0.0.1:")
-    assert url.endswith("/index.html?ruletype=eightball")
+    assert url.endswith("/index.html?ruletype=eightball&locale=en")
     with urllib.request.urlopen(url, timeout=5) as resp:
         assert resp.status == 200
         assert b"viewP1" in resp.read()

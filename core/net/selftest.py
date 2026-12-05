@@ -91,11 +91,16 @@ def test_discovery_and_join():
     chats = [p for k, p in host.drain() if k == "chat"]
     assert chats and chats[0]["text"] == "你好，我是客人", chats
 
-    # 开始信号
-    host.begin_game()
+    # 开始信号：3D 中八的局域网联机桥地址要随 start 广播给客人
+    bridge = "ws://127.0.0.1:45678"
+    host.begin_game(bridge)
     time.sleep(0.4)
-    kinds = [k for k, _ in guest.drain()]
+    events = guest.drain()
+    kinds = [k for k, _ in events]
     assert "start" in kinds, kinds
+    starts = [p for k, p in events if k == "start"]
+    assert starts and starts[0].get("bridge") == bridge, starts
+    assert guest.game_bridge == bridge, guest.game_bridge
 
     # 退房 → 房主这边人数回落
     guest.close()

@@ -276,7 +276,19 @@ class _Lobby(RoomWidgetsMixin):
         session = self.session
         if session is None or not session.is_host:
             return
-        session.begin_game()
+        if session.info.game_id == "billiards3d_chinese8":
+            # 房主先起桥，再把局域网地址随 start 发给客人；两端必须连同一座桥。
+            try:
+                from games.billiards3d.local_server import ensure_bridge
+                session.game_bridge = ensure_bridge(session.me.ip)
+            except Exception as exc:                  # noqa: BLE001
+                print(f"[room] 3D 中八联机桥启动失败：{exc!r}")
+                self.tip.value = t("room.game_failed")
+                self.tip.color = ui.tone("danger")
+                self.page.update()
+                return
+        session.begin_game(session.game_bridge if session.info.game_id ==
+                           "billiards3d_chinese8" else None)
         route = GAME_ROOM_ROUTE.get(session.info.game_id)
         if route:
             # 对局页构建失败不能让这个点击处理抛出去：手机上未捕获异常

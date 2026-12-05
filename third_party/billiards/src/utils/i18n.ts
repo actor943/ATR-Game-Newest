@@ -11,12 +11,10 @@
  * English. Set `document.documentElement.lang` on load so assistive technology
  * announces the strings with the correct voice.
  *
- * Chinese ships as a single `zh` dictionary in Traditional characters: every
+ * Chinese ships as a single `zh` dictionary in Simplified characters: every
  * `zh-*` tag (zh-CN, zh-TW, zh-HK, zh-Hans, zh-Hant) matches on the language
- * subtag alone, so Simplified-browser visitors read Traditional too rather than
- * falling back to English. `zh-Hant` is advertised to the document so the
- * browser resolves Han-unified glyphs to Traditional forms instead of guessing
- * from the region.
+ * subtag alone. `zh-Hans` is advertised to the document so the browser resolves
+ * Han-unified glyphs to Simplified forms instead of guessing from the region.
  */
 
 export const LOCALES = ["ko", "zh"] as const
@@ -76,56 +74,43 @@ const translations: Record<Locale, Record<string, string>> = {
     // challenger to accept.
     "Accept challenge": "도전 수락",
   },
-  // Traditional Chinese, in the vocabulary Taiwanese billiards players use:
-  // 母球 (cue ball), 自由球 (ball in hand), 出桿 (stroke), 單桿 (a break/run).
+  // Simplified Chinese (ATR Game 0.5 defaults to zh-Hans in the embedded page).
   zh: {
-    Hit: "擊球",
-    // 擺球 is how Taiwanese players say "place a ball", so the label reads as
-    // one phrase and keeps no line break: split 放置 / 母球 reads like a caption
-    // and 放置 alone is stiffer than the billiards-native verb.
-    "Place\nBall": "擺母球",
-    "Back to Lobby": "返回大廳",
-    "Back to Arena": "返回球場",
-    "Uploading result…": "正在上傳結果…",
-    "New Game": "新對局",
-    Replay: "重播",
-    // 再戰 is the idiomatic challenge wording, and shorter than 再次對戰.
-    Rematch: "再戰",
+    Hit: "击球",
+    "Place\nBall": "放置母球",
+    "Back to Lobby": "返回大厅",
+    "Back to Arena": "返回赛场",
+    "Uploading result…": "正在上传结果…",
+    "New Game": "新对局",
+    Replay: "回放",
+    Rematch: "再战",
     "Ball in hand": "自由球",
-    // Bot-mode info badge: the player breaks first.
-    "You first": "你先攻",
-    // Points-race length, in the "搶 N 分" (race to N) style.
-    "Race to: {score}": "搶 {score} 分",
-    FOUL: "犯規",
-    "YOU WON": "勝利",
-    "YOU LOST": "落敗",
-    "GAME OVER": "比賽結束",
-    // Conceding is 認輸 (admitting defeat); the confirmation button reuses it.
-    "Concede Game": "認輸",
-    "Replay Complete": "重播結束",
-    "Waiting for opponent to join": "等待對手加入",
-    Concede: "認輸",
-    "Play on": "繼續比賽",
-    // Three-cushion break prompt: stop and take the win, or carry the run on.
-    "Declare win": "宣告勝利",
-    "Continue break": "繼續出桿",
-    // Reveal (card game) game over.
-    "Update Deck": "更換牌組",
-    "Share replay link": "分享重播連結",
+    "You first": "你先手",
+    "Race to: {score}": "抢 {score} 分",
+    FOUL: "犯规",
+    "YOU WON": "你赢了",
+    "YOU LOST": "你输了",
+    "GAME OVER": "比赛结束",
+    "Concede Game": "认输",
+    "Replay Complete": "回放结束",
+    "Waiting for opponent to join": "等待对手加入",
+    Concede: "认输",
+    "Play on": "继续比赛",
+    "Declare win": "宣告胜利",
+    "Continue break": "继续进攻",
+    "Update Deck": "更换牌组",
+    "Share replay link": "分享回放链接",
     share: "分享",
-    upload: "上傳",
-    // High-break banner: 單桿 is the carom/snooker term for a single run.
-    "Break : {score}": "單桿：{score}",
-    "Open high break {score}": "查看最高單桿 {score}",
-    // Caption under the crossed swords in the lobby chip that tells an incoming
-    // challenger to accept.
-    "Accept challenge": "接受挑戰",
+    upload: "上传",
+    "Break : {score}": "单杆：{score}",
+    "Open high break {score}": "查看最高单杆 {score}",
+    "Accept challenge": "接受挑战",
   },
 }
 
 // Document language, when the locale code alone is too coarse for the browser
-// to pick the right script: `zh` is Traditional here, so advertise `zh-Hant`.
-const HTML_LANG: Partial<Record<Locale, string>> = { zh: "zh-Hant" }
+// to pick the right script: `zh` is Simplified here, so advertise `zh-Hans`.
+const HTML_LANG: Partial<Record<Locale, string>> = { zh: "zh-Hans" }
 
 function fromTag(tag: string | undefined | null): Locale | undefined {
   if (!tag) return undefined

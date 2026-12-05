@@ -83,6 +83,8 @@ class RoomSession(SessionReliableMixin, SessionMessagingMixin,
         self.joined = threading.Event()
         self.join_error = ""
         self.started = False
+        # 3D 中八：房主启动的局域网联机桥地址，随 start 广播给所有客人。
+        self.game_bridge: Optional[str] = None
 
         self._beacon: Optional[BeaconBroadcaster] = None
         self._rx: Optional[threading.Thread] = None
@@ -286,20 +288,26 @@ class RoomSession(SessionReliableMixin, SessionMessagingMixin,
             self._refresh_voice_peers()
         return ok
 
-    def begin_game(self) -> None:
+    def begin_game(self, bridge: str | None = None) -> None:
         """房主宣布开始：所有人收到 ``start`` 事件。
 
-        这一步只做「联动」——各游戏自己决定接下去打开哪个路由。
+        ``bridge`` 仅 3D 中八使用：房主本机的局域网联机桥地址，客人必须连它，
+        不能各自连自己的 127.0.0.1。
         """
         if not self.is_host:
             return
+        if bridge:
+            self.game_bridge = bridge
         self.started = True
         self.info.started = True
-        self._reliable({"t": START, "game": self.info.game_id,
-                        "room": self.info.name},
-                       targets=self._others())
-        self._emit(("start", {"game": self.info.game_id,
-                              "room": self.info.name}))
+        payload = {"t": START, "game": self.info.game_id,
+                   "room": self.info.name}
+        event = {"game": self.info.game_id, "room": self.info.name}
+        if self.game_bridge:
+            payload["bridge"] = self.game_bridge
+            event["bridge"] = self.game_bridge
+        self._reliable(payload, targets=self._others())
+        self._emit(("start", event))
 
     def set_game(self, game_id: str, game_title: str) -> None:
         """房主在房间内切换游戏；客人只通过 roster 广播得知。"""

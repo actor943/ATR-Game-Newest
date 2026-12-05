@@ -1,5 +1,23 @@
 Version: 0.5
 
+0.5-修复（多人联机中八双方都卡在「等待对手加入」）:
+根因：两端各自启动只监听 127.0.0.1 的本地 Nchan 兼容桥，各连各的，
+	每端只看到自己的 joined 握手，上游 awaitBothJoined() 永远不成立
+修复：房主点「开始」时先把桥绑到 0.0.0.0，用本机局域网 IP 生成地址，
+	并随 start 消息广播 bridge；客人改用 session.game_bridge 连同一座桥，
+	不再自己起 127.0.0.1 的本地桥
+验证：core.net.selftest 断言 bridge 随 start 到达客人并写入 game_bridge；
+	浏览器双标签用同一桥后房主为 PlaceBall、客人为 WatchAim，
+	两端「等待对手加入」提示都消失
+
+0.5-优化（3D 台球统一简体中文）:
+上游 zh 字典从繁体改为简体，HTML_LANG 改为 zh-Hans；game_url 强制带
+	locale=en，让运行时文案统一由 atr_i18n.js 从英文源串翻译成简体
+atr_i18n.js 增加繁体精确表 / 动态正则 / 常见繁体字逐字兜底，并补齐
+	「Place Ball / Hit」等换行或空白变体；切回 EN 时把中文还原成英文源串
+验证：bundle 含「等待对手加入」而不含「等待對手加入」；浏览器实测等待
+	提示、结算按钮均为简体，document.documentElement.lang=zh-Hans
+
 0.5-整理（CodeBuddy IDE 可选择虚拟环境启动 / 测试）:
 修复项目 venv：旧解释器软链接指向已不存在的 WorkBuddy Python 3.14.3，
 	且 venv/bin/ 下的 activate / pip / flet 等脚本仍写着

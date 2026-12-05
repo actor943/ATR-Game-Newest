@@ -90,6 +90,90 @@
     'Online:': '在线：'
   };
 
+  // 上游 0.5 之前的 zh 字典是繁体。即便用户浏览器缓存了旧 bundle，
+  // 或页面被直接以 locale=zh 打开，也在这里兜底转回简体。
+  var TRAD = {
+    '擊球': '击球',
+    '擺母球': '放置母球',
+    '返回大廳': '返回大厅',
+    '返回球場': '返回赛场',
+    '正在上傳結果…': '正在上传结果…',
+    '新對局': '新对局',
+    '重播': '回放',
+    '再戰': '再战',
+    '你先攻': '你先手',
+    '犯規': '犯规',
+    '勝利': '你赢了',
+    '落敗': '你输了',
+    '比賽結束': '比赛结束',
+    '認輸': '认输',
+    '重播結束': '回放结束',
+    '等待對手加入': '等待对手加入',
+    '繼續比賽': '继续比赛',
+    '宣告勝利': '宣告胜利',
+    '繼續出桿': '继续进攻',
+    '更換牌組': '更换牌组',
+    '分享重播連結': '分享回放链接',
+    '上傳': '上传',
+    '接受挑戰': '接受挑战'
+  };
+
+  // 兜底：上游个别动态文案可能带数字 / 名字，逐字把常见繁体字转回简体。
+  var TRAD_CHARS = {
+    '對': '对', '廳': '厅', '場': '场', '傳': '传', '結': '结',
+    '戰': '战', '搶': '抢', '規': '规', '勝': '胜', '敗': '败',
+    '賽': '赛', '認': '认', '輸': '输', '續': '续', '繼': '继',
+    '桿': '杆', '單': '单', '換': '换', '組': '组', '連': '连',
+    '擊': '击', '擺': '摆', '線': '线', '體': '体', '點': '点',
+    '數': '数', '開': '开', '關': '关', '間': '间', '進': '进',
+    '東': '东', '動': '动', '長': '长'
+  };
+  function simplifyChars(raw) {
+    var text = String(raw || '');
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      out += TRAD_CHARS[ch] || ch;
+    }
+    return out;
+  }
+
+  var TRAD_PATTERNS = [
+    [/^搶\s*(\d+)\s*分$/i, function (m) { return '抢 ' + m[1] + ' 分'; }],
+    [/^單桿：(\d+)$/i, function (m) { return '单杆：' + m[1]; }],
+    [/^查看最高單桿\s+(\d+)$/i, function (m) { return '查看最高单杆 ' + m[1]; }]
+  ];
+
+  // 切回 EN 时把简体 / 繁体文案还原成上游英文源串，避免英文模式里又冒出中文。
+  var TO_EN = {};
+  Object.keys(DICT).forEach(function (key) { TO_EN[DICT[key]] = key; });
+  Object.keys(TRAD).forEach(function (key) {
+    var simp = TRAD[key];
+    TO_EN[key] = TO_EN[simp] || key;
+  });
+  var TO_EN_PATTERNS = [
+    [/^抢\s*(\d+)\s*分$/, function (m) { return 'Race to: ' + m[1]; }],
+    [/^單桿：(\d+)$/, function (m) { return 'Break : ' + m[1]; }],
+    [/^单杆：(\d+)$/, function (m) { return 'Break : ' + m[1]; }],
+    [/^查看最高單桿\s+(\d+)$/, function (m) { return 'Open high break ' + m[1]; }],
+    [/^查看最高单杆\s+(\d+)$/, function (m) { return 'Open high break ' + m[1]; }],
+    [/^來自\s+(.+)$/, function (m) { return 'CHALLENGE FROM ' + m[1]; }],
+    [/^来自\s+(.+)$/, function (m) { return 'CHALLENGE FROM ' + m[1]; }],
+    [/^線上：([\s\S]+)$/, function (m) { return 'Online: ' + m[1]; }],
+    [/^在线：([\s\S]+)$/, function (m) { return 'Online: ' + m[1]; }]
+  ];
+
+  function toEnglish(raw) {
+    var key = String(raw || '').trim();
+    if (!key) return null;
+    if (TO_EN[key]) return TO_EN[key];
+    for (var i = 0; i < TO_EN_PATTERNS.length; i++) {
+      var m = key.match(TO_EN_PATTERNS[i][0]);
+      if (m) return TO_EN_PATTERNS[i][1](m);
+    }
+    return null;
+  }
+
   // 带数字 / 人名的动态提示不能用精确 key，走正则替换。
   var PATTERNS = [
     [/^Race to:\s*(\d+)$/i, function (m) { return '抢 ' + m[1] + ' 分'; }],
@@ -97,6 +181,8 @@
     [/^Open high break\s+(\d+)$/i, function (m) { return '查看最高单杆 ' + m[1]; }],
     [/^CHALLENGE FROM\s+(.+)$/i, function (m) { return '来自 ' + m[1] + ' 的挑战'; }],
     [/^Online:\s*([\s\S]+)$/i, function (m) { return '在线：' + m[1]; }],
+    [/^Place\s*Ball$/i, function () { return '放置母球'; }],
+    [/^Hit$/i, function () { return '击球'; }],
     // 上游 help 按钮的 title 是三国语换行串，整体归并为「帮助」
     [/^help[\s\S]*$/i, function () { return '帮助'; }]
   ];
@@ -131,9 +217,16 @@
     var key = raw.trim();
     if (!key) return null;
     if (DICT[key]) return DICT[key];
-    for (var i = 0; i < PATTERNS.length; i++) {
-      var m = key.match(PATTERNS[i][0]);
-      if (m) return PATTERNS[i][1](m);
+    if (TRAD[key]) return TRAD[key];
+    for (var i = 0; i < TRAD_PATTERNS.length; i++) {
+      var tm = key.match(TRAD_PATTERNS[i][0]);
+      if (tm) return TRAD_PATTERNS[i][1](tm);
+    }
+    var simp = simplifyChars(key);
+    if (simp !== key) return simp;
+    for (var j = 0; j < PATTERNS.length; j++) {
+      var m = key.match(PATTERNS[j][0]);
+      if (m) return PATTERNS[j][1](m);
     }
     return null;
   }
@@ -148,7 +241,10 @@
     if (lang === 'en') {
       var orig = originalText.get(node);
       if (orig !== undefined && appliedText.get(node) === cur) {
-        node.nodeValue = orig;
+        var source = toEnglish(orig) || orig;
+        var lead = (orig.match(/^\s*/) || [''])[0];
+        var tail = (orig.match(/\s*$/) || [''])[0];
+        node.nodeValue = lead + String(source).trim() + tail;
         appliedText.delete(node);
         originalText.delete(node);
       }
@@ -177,7 +273,8 @@
 
       if (lang === 'en') {
         if (origMap && appMap && appMap.get(attr) === cur) {
-          el.setAttribute(attr, origMap.get(attr));
+          var original = origMap.get(attr);
+          el.setAttribute(attr, toEnglish(original) || original);
           appMap.delete(attr);
         }
         continue;
@@ -199,6 +296,24 @@
     }
   }
 
+  function fixHitButton() {
+    var btn = document.getElementById('cueHit');
+    if (!btn) return;
+    var compact = (btn.textContent || '').replace(/\s+/g, '');
+    if (compact !== 'PlaceBall' && !/放置母球/.test(btn.textContent || '')) return;
+    var marker = btn.getAttribute('data-atr-lang');
+    if (lang === 'zh' && marker !== 'zh') {
+      btn.textContent = '放置母球';
+      btn.setAttribute('data-atr-lang', 'zh');
+    } else if (lang === 'en' && marker !== 'en') {
+      btn.textContent = '';
+      btn.appendChild(document.createTextNode('Place'));
+      btn.appendChild(document.createElement('br'));
+      btn.appendChild(document.createTextNode('Ball'));
+      btn.setAttribute('data-atr-lang', 'en');
+    }
+  }
+
   function apply(root) {
     var scope = root || document.body;
     if (!scope) return;
@@ -213,6 +328,7 @@
       for (var i = 0; i < elements.length; i++) {
         translateAttrs(elements[i]);
       }
+      fixHitButton();
       document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
       updateButton();
     } finally {

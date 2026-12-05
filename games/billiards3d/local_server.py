@@ -94,10 +94,16 @@ def ensure_server() -> str:
 
 
 def game_url(params: str = "", page_name: str = "index.html") -> str:
-    """打开台球页面（可带 URL 参数，如 ``ruletype=eightball&practice``）。"""
+    """打开台球页面（可带 URL 参数，如 ``ruletype=eightball&practice``）。
+
+    强制给上游传 ``locale=en``：上游自带的 zh 字典是繁体，简体中文统一由
+    ``atr_i18n.js`` 负责，游戏内中 / EN 切换也不会再冒出繁体。
+    """
     base = ensure_server()
     root = base.rsplit("/", 1)[0]
     url = f"{root}/{page_name}"
+    if "locale=" not in params:
+        params = f"{params}&locale=en" if params else "locale=en"
     return f"{url}?{params}" if params else url
 
 
@@ -111,6 +117,7 @@ def game_url(params: str = "", page_name: str = "index.html") -> str:
 # ---------------------------------------------------------------------
 _bridge_server: object | None = None
 _bridge_url: str | None = None
+_bridge_port: int | None = None
 _bridge_lock = threading.Lock()
 
 
@@ -236,39 +243,66 @@ def _build_bridge_app():
     return app
 
 
-def ensure_bridge() -> str:
-    """返回上游网页可用的 ``websocketserver`` 地址（ws://127.0.0.1:端口）。"""
-    global _bridge_server, _bridge_url
-    with _bridge_lock:
-        if _bridge_server is not None and _bridge_url is not None:
-            return _bridge_url
-        try:
-            import uvicorn
-        except ImportError as exc:                       # pragma: no cover
-            raise RuntimeError(
-                "3D 台球房间联机需要 fastapi / uvicorn 依赖"
-            ) from exc
+def _default_bridge_host() -> str:
+    """给桥挑一个局域网可访问的地址；拿不到时才退回本机回环。"""
+    try:
+        from core.net.discovery import lan_ip
+        host = str(lan_ip() or "")
+        if host and not host.startswith("127."):
+            return host
+    except Exception:                                    # noqa: BLE001
+        pass
+    try:
+        host = socket.gethostbyname(socket.gethostname())
+        if host and not host.startswith("127."):
+            return host
+    except Exception:                                    # noqa: BLE001
+        pass
+    return "127.0.0.1"
 
-        port = _free_port()
-        config = uvicorn.Config(
-            _build_bridge_app(),
-            host="127.0.0.1",
-            port=port,
-            log_level="error",
-            access_log=False,
-            loop="asyncio",
-            ws="auto",
-        )
-        server = uvicorn.Server(config)
-        thread = threading.Thread(
-            target=server.run, name="billiards3d-net-bridge", daemon=True
-        )
-        thread.start()
-        deadline = time.monotonic() + 5
-        while not getattr(server, "started", False) and time.monotonic() < deadline:
-            time.sleep(0.02)
-        if not getattr(server, "started", False):
-            raise RuntimeError("3D 台球联机桥启动超时")
-        _bridge_server = server
-        _bridge_url = f"ws://127.0.0.1:{port}"
+
+def ensure_bridge(advertise_host: str | None = None) -> str:
+    """启动（或复用）房间联机桥，返回**两台设备都能访问**的 ws:// 地址。
+
+    桥监听 ``0.0.0.0``，房主把带本机局域网 IP 的地址随 ``start`` 广播给客人；
+    客人必须连房主这一座桥，不能自己再起 ``127.0.0.1`` 的本地桥，否则两边
+    永远各等各的，卡在「等待对手加入」。
+    """
+    global _bridge_server, _bridge_url, _bridge_port
+    with _bridge_lock:
+        if _bridge_server is None or _bridge_port is None:
+            try:
+                import uvicorn
+            except ImportError as exc:                   # pragma: no cover
+                raise RuntimeError(
+                    "3D 台球房间联机需要 fastapi / uvicorn 依赖"
+                ) from exc
+
+            port = _free_port()
+            config = uvicorn.Config(
+                _build_bridge_app(),
+                host="0.0.0.0",
+                port=port,
+                log_level="error",
+                access_log=False,
+                loop="asyncio",
+                ws="auto",
+            )
+            server = uvicorn.Server(config)
+            thread = threading.Thread(
+                target=server.run, name="billiards3d-net-bridge", daemon=True
+            )
+            thread.start()
+            deadline = time.monotonic() + 5
+            while not getattr(server, "started", False) and time.monotonic() < deadline:
+                time.sleep(0.02)
+            if not getattr(server, "started", False):
+                raise RuntimeError("3D 台球联机桥启动超时")
+            _bridge_server = server
+            _bridge_port = port
+
+        host = advertise_host or _default_bridge_host()
+        if host in ("", "0.0.0.0", "::"):
+            host = _default_bridge_host()
+        _bridge_url = f"ws://{host}:{_bridge_port}"
         return _bridge_url

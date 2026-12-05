@@ -23,7 +23,7 @@ from core.registry import NavigateFn
 from core.theme import T
 from core.ui_common import app_bar, grid_cards, menu_card, page_padding
 
-from .local_server import ensure_bridge, game_url
+from .local_server import game_url
 
 try:
     from flet_webview import WebView
@@ -53,9 +53,14 @@ def _room_chinese8_params(session) -> str:
     """把房间席位映射成上游台球网页的联机参数。
 
     上游用 ``first`` 定先手，用 ``userId`` 区分两端，用同一个 ``tableId``
-    走事件通道；``opponent.*`` 只用于 HUD 显示对手名字。
+    走事件通道；``opponent.*`` 只用于 HUD 显示对手名字。桥地址由房主在
+    ``start`` 消息里广播，两端必须连同一座桥。
     """
-    bridge = ensure_bridge()
+    bridge = getattr(session, "game_bridge", None)
+    if not bridge:
+        raise RuntimeError(
+            "房间未收到 3D 中八联机桥地址；请回房间重新点「开始」"
+        )
     me = session.me
     table_id = session.info.name or "atr-billiards3d"
     seated = sorted(

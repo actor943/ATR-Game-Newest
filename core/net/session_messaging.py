@@ -207,8 +207,12 @@ class SessionMessagingMixin:
 
         """房主说「开始」：切到对局路由，所有人一起进。"""
         self.started = True
+        bridge = msg.get("bridge")
+        if bridge:
+            self.game_bridge = str(bridge)
         self._emit(("start", {"game": msg.get("game", self.info.game_id),
-                              "room": msg.get("room", self.info.name)}))
+                              "room": msg.get("room", self.info.name),
+                              "bridge": self.game_bridge}))
 
     def _on_game(self, msg: Dict[str, Any]) -> None:
         """把玩法消息直接交给当前在房间里跑的游戏处理。"""
