@@ -243,30 +243,14 @@ def _build_bridge_app():
     return app
 
 
-def _default_bridge_host() -> str:
-    """给桥挑一个局域网可访问的地址；拿不到时才退回本机回环。"""
-    try:
-        from core.net.discovery import lan_ip
-        host = str(lan_ip() or "")
-        if host and not host.startswith("127."):
-            return host
-    except Exception:                                    # noqa: BLE001
-        pass
-    try:
-        host = socket.gethostbyname(socket.gethostname())
-        if host and not host.startswith("127."):
-            return host
-    except Exception:                                    # noqa: BLE001
-        pass
-    return "127.0.0.1"
-
-
 def ensure_bridge(advertise_host: str | None = None) -> str:
-    """启动（或复用）房间联机桥，返回**两台设备都能访问**的 ws:// 地址。
+    """启动（或复用）房间联机桥，返回一个本机可访问的 ws:// 地址。
 
-    桥监听 ``0.0.0.0``，房主把带本机局域网 IP 的地址随 ``start`` 广播给客人；
-    客人必须连房主这一座桥，不能自己再起 ``127.0.0.1`` 的本地桥，否则两边
-    永远各等各的，卡在「等待对手加入」。
+    桥监听 ``0.0.0.0``，但**不再由房主猜自己的局域网 IP**：房主本机用
+    ``127.0.0.1``，客人收到 ``bridge_port`` 后用自己的 ``RoomInfo.ip``
+    （beacon 包来源，也就是客人实际用来连房主的地址）拼地址。这样即使
+    ``lan_ip()`` 选到 VPN / 虚拟网卡，或返回 ``127.0.0.1``，也不会把客人
+    指到它自己的回环地址。
     """
     global _bridge_server, _bridge_url, _bridge_port
     with _bridge_lock:
@@ -301,8 +285,15 @@ def ensure_bridge(advertise_host: str | None = None) -> str:
             _bridge_server = server
             _bridge_port = port
 
-        host = advertise_host or _default_bridge_host()
-        if host in ("", "0.0.0.0", "::"):
-            host = _default_bridge_host()
+        host = advertise_host or "127.0.0.1"
+        if host in ("", "0.0.0.0", "::") or host.startswith("127."):
+            host = "127.0.0.1"
         _bridge_url = f"ws://{host}:{_bridge_port}"
         return _bridge_url
+
+
+def ensure_bridge_port() -> int:
+    """启动桥并返回端口号；start 消息只广播端口，不广播房主猜出来的 IP。"""
+    ensure_bridge()
+    assert _bridge_port is not None
+    return _bridge_port

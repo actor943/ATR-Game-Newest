@@ -1,5 +1,19 @@
 Version: 0.5
 
+0.5-修复（多人中八仍卡等待：房主不能再猜自己的局域网 IP）:
+上一版把 session.me.ip（= lan_ip()）直接拼进 bridge 地址广播给客人；
+	lan_ip() 可能返回 127.*、VPN / Docker / 虚拟网卡地址，客人拿到的
+	ws:// 指向自己或不可达网卡，于是两端各守一条只含自己的 joined 频道
+墙上互相显示对方名字是预期行为：portraits.ts 在 −X 墙画自己、+X 墙画
+	opponentName；名字来自 UDP roster 的 opponent.userName，说明同一房间
+	和同一 tableId，但**不能证明连的是同一座桥**
+修复：房主只广播 bridge_port；房主本机固定用 ws://127.0.0.1:<port>，
+	客人收到端口后用自己的 RoomInfo.ip（beacon 包来源，也就是客人实际
+	用来连房主的地址）拼 ws://<host_ip>:<port>，不再由房主猜 IP
+验证：core.net.selftest 断言 guest.game_bridge = ws://<guest.info.ip>:port；
+	双浏览器标签分别用 127.0.0.1 与 LAN 形式地址连同一座桥后，
+	房主 PlaceBall / 客人 WatchAim，等待提示消失
+
 0.5-修复（多人联机中八双方都卡在「等待对手加入」）:
 根因：两端各自启动只监听 127.0.0.1 的本地 Nchan 兼容桥，各连各的，
 	每端只看到自己的 joined 握手，上游 awaitBothJoined() 永远不成立

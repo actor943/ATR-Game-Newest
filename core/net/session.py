@@ -288,22 +288,29 @@ class RoomSession(SessionReliableMixin, SessionMessagingMixin,
             self._refresh_voice_peers()
         return ok
 
-    def begin_game(self, bridge: str | None = None) -> None:
+    def begin_game(self, bridge_port: int | None = None) -> None:
         """房主宣布开始：所有人收到 ``start`` 事件。
 
-        ``bridge`` 仅 3D 中八使用：房主本机的局域网联机桥地址，客人必须连它，
-        不能各自连自己的 127.0.0.1。
+        ``bridge_port`` 仅 3D 中八使用。房主只广播端口，不广播自己猜出来的
+        IP；客人收到后用 ``self.info.ip``（beacon 源地址）拼出房主可达的
+        ``ws://`` 地址，房主本机固定用 ``127.0.0.1``。
         """
         if not self.is_host:
             return
-        if bridge:
-            self.game_bridge = bridge
         self.started = True
         self.info.started = True
         payload = {"t": START, "game": self.info.game_id,
                    "room": self.info.name}
         event = {"game": self.info.game_id, "room": self.info.name}
-        if self.game_bridge:
+        if bridge_port:
+            port = int(bridge_port)
+            self.game_bridge = f"ws://127.0.0.1:{port}"
+            payload["bridge_port"] = port
+            event["bridge_port"] = port
+            payload["bridge"] = self.game_bridge
+            event["bridge"] = self.game_bridge
+        elif self.game_bridge:
+            # 兼容旧版：仍把完整地址带出去，但新客户端优先用 bridge_port。
             payload["bridge"] = self.game_bridge
             event["bridge"] = self.game_bridge
         self._reliable(payload, targets=self._others())

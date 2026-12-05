@@ -207,12 +207,24 @@ class SessionMessagingMixin:
 
         """房主说「开始」：切到对局路由，所有人一起进。"""
         self.started = True
-        bridge = msg.get("bridge")
-        if bridge:
-            self.game_bridge = str(bridge)
+        port = msg.get("bridge_port")
+        if port:
+            # info.ip 是客人收到 beacon 包的源地址，也就是客人实际能连到
+            # 房主的地址；不能再用房主自己猜的 lan_ip()。
+            try:
+                host_ip = self.info.ip or "127.0.0.1"
+                if host_ip in ("", "0.0.0.0", "::"):
+                    host_ip = "127.0.0.1"
+                self.game_bridge = f"ws://{host_ip}:{int(port)}"
+            except (TypeError, ValueError):
+                port = None
+        elif msg.get("bridge"):
+            # 兼容旧版房主直接广播完整 URL。
+            self.game_bridge = str(msg["bridge"])
         self._emit(("start", {"game": msg.get("game", self.info.game_id),
                               "room": msg.get("room", self.info.name),
-                              "bridge": self.game_bridge}))
+                              "bridge": self.game_bridge,
+                              "bridge_port": port}))
 
     def _on_game(self, msg: Dict[str, Any]) -> None:
         """把玩法消息直接交给当前在房间里跑的游戏处理。"""

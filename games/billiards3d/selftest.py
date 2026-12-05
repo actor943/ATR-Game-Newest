@@ -12,7 +12,9 @@ from flet_webview import WebView
 from core import registry
 
 from . import geometry, standalone, views
-from .local_server import ensure_bridge, game_url, site_root
+from .local_server import (
+    ensure_bridge, ensure_bridge_port, game_url, site_root,
+)
 
 
 def _run() -> None:
@@ -43,7 +45,9 @@ def _run() -> None:
     room_item = next(i for i in registry.menu_items()
                      if i.id == "billiards3d_chinese8")
     assert room_item.available and room_item.room_only
-    bridge = ensure_bridge("127.0.0.1")
+    bridge = ensure_bridge()
+    assert bridge.startswith("ws://127.0.0.1:")
+    assert ensure_bridge_port() == int(bridge.rsplit(":", 1)[1])
     p1 = SimpleNamespace(mid="u1", nick="P1", seat=0)
     p2 = SimpleNamespace(mid="u2", nick="P2", seat=1)
     fake_session = SimpleNamespace(
